@@ -1,0 +1,23 @@
+export interface DorkGroup {
+  id: string;
+  keywords: string[];
+  operator: 'AND' | 'OR';
+}
+
+export interface SavedDork {
+  id: string;
+  name: string;
+  description?: string;
+  groups: DorkGroup[];
+  sites: string[];
+  excludeSites: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DynamicValue {
+  id: string;
+  label: string;
+  getValue: () => string;
+  icon: string;
+}
