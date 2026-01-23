@@ -6,10 +6,11 @@ export interface BuildDorkOptions {
   excludeSites: string[];
   jobTitles?: string[];
   daysAgo?: number;
+  hourlyRate?: number | null;
 }
 
 export function buildDorkString(options: BuildDorkOptions): string {
-  const { groups, sites, excludeSites, jobTitles = [], daysAgo } = options;
+  const { groups, sites, excludeSites, jobTitles = [], daysAgo, hourlyRate } = options;
   const parts: string[] = [];
 
   // Build job titles (OR separated)
@@ -60,6 +61,23 @@ export function buildDorkString(options: BuildDorkOptions): string {
     date.setDate(date.getDate() - daysAgo);
     const dateStr = date.toISOString().split('T')[0];
     parts.push(`after:${dateStr}`);
+  }
+
+  // Add salary filter
+  if (hourlyRate && hourlyRate > 0) {
+    const monthlyRate = Math.round(hourlyRate * 40 * 4);
+    const yearlyRate = Math.round(hourlyRate * 40 * 52);
+    const formatK = (n: number) => n >= 1000 ? `${Math.round(n / 1000)}k` : n.toString();
+    
+    const salaryTerms = [
+      `"$${hourlyRate}/hour"`,
+      `"$${hourlyRate}/hr"`,
+      `"$${monthlyRate}/month"`,
+      `"$${formatK(monthlyRate)}/mo"`,
+      `"$${yearlyRate}"`,
+      `"$${formatK(yearlyRate)}"`,
+    ];
+    parts.push(`(${salaryTerms.join(' OR ')})`);
   }
 
   return parts.filter(Boolean).join(' AND ');

@@ -13,6 +13,7 @@ export interface SavedDork {
   excludeSites: string[];
   jobTitles: string[];
   daysAgo: number;
+  hourlyRate: number | null;
   createdAt: string;
   updatedAt: string;
 }
