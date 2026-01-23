@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Plus, Save, FileText, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DorkGroup, SavedDork } from '@/types/dork';
-import { buildDorkString, generateId } from '@/utils/dorkBuilder';
+import { buildDorkString, generateId, COMMON_JOB_SITES } from '@/utils/dorkBuilder';
 import { useDorkStorage } from '@/hooks/useDorkStorage';
 import { KeywordGroup } from './KeywordGroup';
 import { SiteFilters } from './SiteFilters';
@@ -10,6 +10,8 @@ import { DynamicValues } from './DynamicValues';
 import { DorkPreview } from './DorkPreview';
 import { SavedDorksList } from './SavedDorksList';
 import { SaveDorkDialog } from './SaveDorkDialog';
+import { JobTitleInput } from './JobTitleInput';
+import { DateRangeSlider } from './DateRangeSlider';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -19,10 +21,14 @@ const createEmptyGroup = (): DorkGroup => ({
   operator: 'OR',
 });
 
+const DEFAULT_DAYS_AGO = 7;
+
 export function DorkEditor() {
   const [groups, setGroups] = useState<DorkGroup[]>([createEmptyGroup()]);
-  const [sites, setSites] = useState<string[]>([]);
+  const [sites, setSites] = useState<string[]>([...COMMON_JOB_SITES]);
   const [excludeSites, setExcludeSites] = useState<string[]>([]);
+  const [jobTitles, setJobTitles] = useState<string[]>([]);
+  const [daysAgo, setDaysAgo] = useState<number>(DEFAULT_DAYS_AGO);
   const [currentDorkId, setCurrentDorkId] = useState<string | null>(null);
   const [currentDorkName, setCurrentDorkName] = useState('');
   const [currentDorkDescription, setCurrentDorkDescription] = useState('');
@@ -32,8 +38,8 @@ export function DorkEditor() {
   const { savedDorks, saveDork, deleteDork } = useDorkStorage();
 
   const dorkString = useMemo(() => {
-    return buildDorkString(groups, sites, excludeSites);
-  }, [groups, sites, excludeSites]);
+    return buildDorkString({ groups, sites, excludeSites, jobTitles, daysAgo });
+  }, [groups, sites, excludeSites, jobTitles, daysAgo]);
 
   const updateGroup = (index: number, group: DorkGroup) => {
     setGroups(prev => prev.map((g, i) => (i === index ? group : g)));
@@ -51,8 +57,10 @@ export function DorkEditor() {
 
   const handleReset = () => {
     setGroups([createEmptyGroup()]);
-    setSites([]);
+    setSites([...COMMON_JOB_SITES]);
     setExcludeSites([]);
+    setJobTitles([]);
+    setDaysAgo(DEFAULT_DAYS_AGO);
     setCurrentDorkId(null);
     setCurrentDorkName('');
     setCurrentDorkDescription('');
@@ -67,6 +75,8 @@ export function DorkEditor() {
       groups,
       sites,
       excludeSites,
+      jobTitles,
+      daysAgo,
       createdAt: currentDorkId ? savedDorks.find(d => d.id === currentDorkId)?.createdAt || new Date().toISOString() : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -81,6 +91,8 @@ export function DorkEditor() {
     setGroups(dork.groups.length > 0 ? dork.groups : [createEmptyGroup()]);
     setSites(dork.sites);
     setExcludeSites(dork.excludeSites);
+    setJobTitles(dork.jobTitles || []);
+    setDaysAgo(dork.daysAgo || DEFAULT_DAYS_AGO);
     setCurrentDorkId(dork.id);
     setCurrentDorkName(dork.name);
     setCurrentDorkDescription(dork.description || '');
@@ -158,6 +170,12 @@ export function DorkEditor() {
           <TabsContent value="editor" className="space-y-6">
             {/* Preview */}
             <DorkPreview dorkString={dorkString} />
+
+            {/* Job Title Input */}
+            <JobTitleInput titles={jobTitles} onTitlesChange={setJobTitles} />
+
+            {/* Date Range Slider */}
+            <DateRangeSlider days={daysAgo} onDaysChange={setDaysAgo} />
 
             <div className="grid lg:grid-cols-2 gap-6">
               {/* Left Column - Keywords */}

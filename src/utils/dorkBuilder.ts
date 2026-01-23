@@ -1,7 +1,28 @@
 import { DorkGroup } from '@/types/dork';
 
-export function buildDorkString(groups: DorkGroup[], sites: string[], excludeSites: string[]): string {
+export interface BuildDorkOptions {
+  groups: DorkGroup[];
+  sites: string[];
+  excludeSites: string[];
+  jobTitles?: string[];
+  daysAgo?: number;
+}
+
+export function buildDorkString(options: BuildDorkOptions): string {
+  const { groups, sites, excludeSites, jobTitles = [], daysAgo } = options;
   const parts: string[] = [];
+
+  // Build job titles (OR separated)
+  if (jobTitles.length > 0) {
+    const titlePart = jobTitles
+      .map(t => t.includes(' ') ? `"${t}"` : t)
+      .join(' OR ');
+    if (jobTitles.length > 1) {
+      parts.push(`(${titlePart})`);
+    } else {
+      parts.push(titlePart);
+    }
+  }
 
   // Build keyword groups
   groups.forEach((group, index) => {
@@ -15,10 +36,6 @@ export function buildDorkString(groups: DorkGroup[], sites: string[], excludeSit
       parts.push(`(${keywordPart})`);
     } else if (group.keywords.length === 1) {
       parts.push(keywordPart);
-    }
-
-    if (index < groups.length - 1 && groups[index + 1].keywords.length > 0) {
-      parts.push('AND');
     }
   });
 
@@ -37,7 +54,15 @@ export function buildDorkString(groups: DorkGroup[], sites: string[], excludeSit
     parts.push(`-site:${site}`);
   });
 
-  return parts.filter(Boolean).join(' ');
+  // Add date filter
+  if (daysAgo) {
+    const date = new Date();
+    date.setDate(date.getDate() - daysAgo);
+    const dateStr = date.toISOString().split('T')[0];
+    parts.push(`after:${dateStr}`);
+  }
+
+  return parts.filter(Boolean).join(' AND ');
 }
 
 export function generateId(): string {

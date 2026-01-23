@@ -11,6 +11,8 @@ export interface SavedDork {
   groups: DorkGroup[];
   sites: string[];
   excludeSites: string[];
+  jobTitles: string[];
+  daysAgo: number;
   createdAt: string;
   updatedAt: string;
 }
