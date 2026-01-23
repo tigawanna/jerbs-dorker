@@ -12,6 +12,7 @@ import { SavedDorksList } from './SavedDorksList';
 import { SaveDorkDialog } from './SaveDorkDialog';
 import { JobTitleInput } from './JobTitleInput';
 import { DateRangeSlider } from './DateRangeSlider';
+import { SalaryFilter } from './SalaryFilter';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -29,6 +30,7 @@ export function DorkEditor() {
   const [excludeSites, setExcludeSites] = useState<string[]>([]);
   const [jobTitles, setJobTitles] = useState<string[]>([]);
   const [daysAgo, setDaysAgo] = useState<number>(DEFAULT_DAYS_AGO);
+  const [hourlyRate, setHourlyRate] = useState<number | null>(null);
   const [currentDorkId, setCurrentDorkId] = useState<string | null>(null);
   const [currentDorkName, setCurrentDorkName] = useState('');
   const [currentDorkDescription, setCurrentDorkDescription] = useState('');
@@ -38,8 +40,8 @@ export function DorkEditor() {
   const { savedDorks, saveDork, deleteDork } = useDorkStorage();
 
   const dorkString = useMemo(() => {
-    return buildDorkString({ groups, sites, excludeSites, jobTitles, daysAgo });
-  }, [groups, sites, excludeSites, jobTitles, daysAgo]);
+    return buildDorkString({ groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate });
+  }, [groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate]);
 
   const updateGroup = (index: number, group: DorkGroup) => {
     setGroups(prev => prev.map((g, i) => (i === index ? group : g)));
@@ -61,6 +63,7 @@ export function DorkEditor() {
     setExcludeSites([]);
     setJobTitles([]);
     setDaysAgo(DEFAULT_DAYS_AGO);
+    setHourlyRate(null);
     setCurrentDorkId(null);
     setCurrentDorkName('');
     setCurrentDorkDescription('');
@@ -77,6 +80,7 @@ export function DorkEditor() {
       excludeSites,
       jobTitles,
       daysAgo,
+      hourlyRate,
       createdAt: currentDorkId ? savedDorks.find(d => d.id === currentDorkId)?.createdAt || new Date().toISOString() : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -93,6 +97,7 @@ export function DorkEditor() {
     setExcludeSites(dork.excludeSites);
     setJobTitles(dork.jobTitles || []);
     setDaysAgo(dork.daysAgo || DEFAULT_DAYS_AGO);
+    setHourlyRate(dork.hourlyRate ?? null);
     setCurrentDorkId(dork.id);
     setCurrentDorkName(dork.name);
     setCurrentDorkDescription(dork.description || '');
@@ -176,6 +181,9 @@ export function DorkEditor() {
 
             {/* Date Range Slider */}
             <DateRangeSlider days={daysAgo} onDaysChange={setDaysAgo} />
+
+            {/* Salary Filter */}
+            <SalaryFilter hourlyRate={hourlyRate} onHourlyRateChange={setHourlyRate} />
 
             <div className="grid lg:grid-cols-2 gap-6">
               {/* Left Column - Keywords */}
