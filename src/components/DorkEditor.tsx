@@ -1,9 +1,10 @@
-import { useState, useMemo, useEffect } from 'react';
-import { Plus, Save, FileText, RotateCcw } from 'lucide-react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Plus, Save, FileText, RotateCcw, Link } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DorkGroup, SavedDork } from '@/types/dork';
 import { buildDorkString, generateId, COMMON_JOB_SITES } from '@/utils/dorkBuilder';
 import { useDorkStorage } from '@/hooks/useDorkStorage';
+import { useUrlState } from '@/hooks/useUrlState';
 import { KeywordGroup } from './KeywordGroup';
 import { SiteFilters } from './SiteFilters';
 import { DynamicValues } from './DynamicValues';
@@ -36,8 +37,39 @@ export function DorkEditor() {
   const [currentDorkDescription, setCurrentDorkDescription] = useState('');
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [lastInsertedValue, setLastInsertedValue] = useState<string | null>(null);
+  const hasLoadedFromUrl = useRef(false);
 
   const { savedDorks, saveDork, deleteDork } = useDorkStorage();
+
+  const { syncToUrl, loadFromUrl } = useUrlState(
+    { groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate },
+    (state) => {
+      setGroups(state.groups);
+      setSites(state.sites);
+      setExcludeSites(state.excludeSites);
+      setJobTitles(state.jobTitles);
+      setDaysAgo(state.daysAgo);
+      setHourlyRate(state.hourlyRate);
+    },
+    COMMON_JOB_SITES,
+    DEFAULT_DAYS_AGO
+  );
+
+  // Load from URL on mount
+  useEffect(() => {
+    if (!hasLoadedFromUrl.current) {
+      const urlState = loadFromUrl();
+      if (urlState) {
+        setGroups(urlState.groups);
+        setSites(urlState.sites);
+        setExcludeSites(urlState.excludeSites);
+        setJobTitles(urlState.jobTitles);
+        setDaysAgo(urlState.daysAgo);
+        setHourlyRate(urlState.hourlyRate);
+      }
+      hasLoadedFromUrl.current = true;
+    }
+  }, [loadFromUrl]);
 
   const dorkString = useMemo(() => {
     return buildDorkString({ groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate });
@@ -68,6 +100,12 @@ export function DorkEditor() {
     setCurrentDorkName('');
     setCurrentDorkDescription('');
     toast.success('Editor reset');
+  };
+
+  const handleSaveToUrl = () => {
+    syncToUrl();
+    navigator.clipboard.writeText(window.location.href);
+    toast.success('URL updated & copied! Share this link to restore your filters.');
   };
 
   const handleSave = (name: string, description: string) => {
@@ -138,6 +176,14 @@ export function DorkEditor() {
               <Button variant="ghost" size="sm" onClick={handleReset}>
                 <RotateCcw className="w-4 h-4 mr-1.5" />
                 Reset
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSaveToUrl}
+              >
+                <Link className="w-4 h-4 mr-1.5" />
+                Copy Link
               </Button>
               <Button
                 variant="default"
