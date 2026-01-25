@@ -1,21 +1,22 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
-import { Plus, Save, FileText, RotateCcw, Link } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DorkGroup, SavedDork } from '@/types/dork';
-import { buildDorkString, generateId, COMMON_JOB_SITES } from '@/utils/dorkBuilder';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDorkStorage } from '@/hooks/useDorkStorage';
-import { useUrlState } from '@/hooks/useUrlState';
-import { KeywordGroup } from './KeywordGroup';
-import { SiteFilters } from './SiteFilters';
-import { DynamicValues } from './DynamicValues';
+import { nuqsOptions, searchParamsParsers, SerializedGroup } from '@/lib/searchParams';
+import { DorkGroup, SavedDork } from '@/types/dork';
+import { buildDorkString, COMMON_JOB_SITES, generateId } from '@/utils/dorkBuilder';
+import { FileText, Link, Plus, RotateCcw, Save } from 'lucide-react';
+import { useQueryStates } from 'nuqs';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { DateRangeSlider } from './DateRangeSlider';
 import { DorkPreview } from './DorkPreview';
+import { DynamicValues } from './DynamicValues';
+import { JobTitleInput } from './JobTitleInput';
+import { KeywordGroup } from './KeywordGroup';
+import { SalaryFilter } from './SalaryFilter';
 import { SavedDorksList } from './SavedDorksList';
 import { SaveDorkDialog } from './SaveDorkDialog';
-import { JobTitleInput } from './JobTitleInput';
-import { DateRangeSlider } from './DateRangeSlider';
-import { SalaryFilter } from './SalaryFilter';
-import { toast } from 'sonner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SiteFilters } from './SiteFilters';
 
 const createEmptyGroup = (): DorkGroup => ({
   id: generateId(),
@@ -25,51 +26,65 @@ const createEmptyGroup = (): DorkGroup => ({
 
 const DEFAULT_DAYS_AGO = 7;
 
+const serializeGroups = (groups: DorkGroup[]): SerializedGroup[] | null => {
+  const filtered = groups.filter(g => g.keywords.length > 0);
+  if (filtered.length === 0) return null;
+  return filtered.map(g => ({ keywords: g.keywords, operator: g.operator }));
+};
+
+const deserializeGroups = (serialized: SerializedGroup[] | null): DorkGroup[] => {
+  if (!serialized || serialized.length === 0) return [createEmptyGroup()];
+  return serialized.map(g => ({ id: generateId(), keywords: g.keywords, operator: g.operator }));
+};
+
 export function DorkEditor() {
-  const [groups, setGroups] = useState<DorkGroup[]>([createEmptyGroup()]);
-  const [sites, setSites] = useState<string[]>([...COMMON_JOB_SITES]);
-  const [excludeSites, setExcludeSites] = useState<string[]>([]);
-  const [jobTitles, setJobTitles] = useState<string[]>([]);
-  const [daysAgo, setDaysAgo] = useState<number>(DEFAULT_DAYS_AGO);
-  const [hourlyRate, setHourlyRate] = useState<number | null>(null);
+  const [urlState, setUrlState] = useQueryStates(searchParamsParsers, nuqsOptions);
+
+  const groups = useMemo(() => deserializeGroups(urlState.groups), [urlState.groups]);
+  const sites = useMemo(() => urlState.sites ?? [...COMMON_JOB_SITES], [urlState.sites]);
+  const excludeSites = useMemo(() => urlState.exclude ?? [], [urlState.exclude]);
+  const jobTitles = useMemo(() => urlState.titles ?? [], [urlState.titles]);
+  const daysAgo = urlState.days;
+  const hourlyRate = urlState.rate;
+  const activeTab = urlState.tab;
+
+  const setGroups = useCallback((updater: DorkGroup[] | ((prev: DorkGroup[]) => DorkGroup[])) => {
+    const newGroups = typeof updater === 'function' ? updater(groups) : updater;
+    setUrlState({ groups: serializeGroups(newGroups) });
+  }, [groups, setUrlState]);
+
+  const setSites = useCallback((newSites: string[]) => {
+    const isDefault = JSON.stringify(newSites.sort()) === JSON.stringify([...COMMON_JOB_SITES].sort());
+    setUrlState({ sites: isDefault ? null : newSites });
+  }, [setUrlState]);
+
+  const setExcludeSites = useCallback((newExclude: string[]) => {
+    setUrlState({ exclude: newExclude.length > 0 ? newExclude : null });
+  }, [setUrlState]);
+
+  const setJobTitles = useCallback((newTitles: string[]) => {
+    setUrlState({ titles: newTitles.length > 0 ? newTitles : null });
+  }, [setUrlState]);
+
+  const setDaysAgo = useCallback((newDays: number) => {
+    setUrlState({ days: newDays });
+  }, [setUrlState]);
+
+  const setHourlyRate = useCallback((newRate: number | null) => {
+    setUrlState({ rate: newRate });
+  }, [setUrlState]);
+
+  const setActiveTab = useCallback((tab: 'editor' | 'saved') => {
+    setUrlState({ tab });
+  }, [setUrlState]);
+
   const [currentDorkId, setCurrentDorkId] = useState<string | null>(null);
   const [currentDorkName, setCurrentDorkName] = useState('');
   const [currentDorkDescription, setCurrentDorkDescription] = useState('');
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [lastInsertedValue, setLastInsertedValue] = useState<string | null>(null);
-  const hasLoadedFromUrl = useRef(false);
 
   const { savedDorks, saveDork, deleteDork } = useDorkStorage();
-
-  const { syncToUrl, loadFromUrl } = useUrlState(
-    { groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate },
-    (state) => {
-      setGroups(state.groups);
-      setSites(state.sites);
-      setExcludeSites(state.excludeSites);
-      setJobTitles(state.jobTitles);
-      setDaysAgo(state.daysAgo);
-      setHourlyRate(state.hourlyRate);
-    },
-    COMMON_JOB_SITES,
-    DEFAULT_DAYS_AGO
-  );
-
-  // Load from URL on mount
-  useEffect(() => {
-    if (!hasLoadedFromUrl.current) {
-      const urlState = loadFromUrl();
-      if (urlState) {
-        setGroups(urlState.groups);
-        setSites(urlState.sites);
-        setExcludeSites(urlState.excludeSites);
-        setJobTitles(urlState.jobTitles);
-        setDaysAgo(urlState.daysAgo);
-        setHourlyRate(urlState.hourlyRate);
-      }
-      hasLoadedFromUrl.current = true;
-    }
-  }, [loadFromUrl]);
 
   const dorkString = useMemo(() => {
     return buildDorkString({ groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate });
@@ -90,12 +105,14 @@ export function DorkEditor() {
   };
 
   const handleReset = () => {
-    setGroups([createEmptyGroup()]);
-    setSites([...COMMON_JOB_SITES]);
-    setExcludeSites([]);
-    setJobTitles([]);
-    setDaysAgo(DEFAULT_DAYS_AGO);
-    setHourlyRate(null);
+    setUrlState({
+      groups: null,
+      sites: null,
+      exclude: null,
+      titles: null,
+      days: DEFAULT_DAYS_AGO,
+      rate: null,
+    });
     setCurrentDorkId(null);
     setCurrentDorkName('');
     setCurrentDorkDescription('');
@@ -103,9 +120,8 @@ export function DorkEditor() {
   };
 
   const handleSaveToUrl = () => {
-    syncToUrl();
     navigator.clipboard.writeText(window.location.href);
-    toast.success('URL updated & copied! Share this link to restore your filters.');
+    toast.success('URL copied! Share this link to restore your filters.');
   };
 
   const handleSave = (name: string, description: string) => {
@@ -206,7 +222,7 @@ export function DorkEditor() {
           </p>
         </header>
 
-        <Tabs defaultValue="editor" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'editor' | 'saved')} className="space-y-6">
           <TabsList className="grid w-full max-w-md grid-cols-2">
             <TabsTrigger value="editor" className="flex items-center gap-2">
               <FileText className="w-4 h-4" />
