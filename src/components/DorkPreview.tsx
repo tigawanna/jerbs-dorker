@@ -5,14 +5,14 @@ import { toast } from 'sonner';
 
 interface DorkPreviewProps {
   dorkString: string;
+  getFreshDorkString?: () => string;
 }
 
-export function DorkPreview({ dorkString }: DorkPreviewProps) {
+export function DorkPreview({ dorkString, getFreshDorkString }: DorkPreviewProps) {
   const highlightedDork = useMemo(() => {
     if (!dorkString) return <span className="text-muted-foreground italic">Your dork will appear here...</span>;
 
-    // Tokenize and highlight
-    const parts = dorkString.split(/(\bAND\b|\bOR\b|site:\S+|-site:\S+|"[^"]+"|[()])/g);
+    const parts = dorkString.split(/(\bAND\b|\bOR\b|site:\S+|-site:\S+|"[^"]+"|after:\S+|[()])/g);
 
     return parts.map((part, index) => {
       if (part === 'AND') {
@@ -30,6 +30,9 @@ export function DorkPreview({ dorkString }: DorkPreviewProps) {
       if (part.startsWith('"') && part.endsWith('"')) {
         return <span key={index} className="operator-quote">{part}</span>;
       }
+      if (part.startsWith('after:')) {
+        return <span key={index} className="text-green-500 font-medium">{part}</span>;
+      }
       if (part === '(' || part === ')') {
         return <span key={index} className="operator-paren">{part}</span>;
       }
@@ -38,12 +41,14 @@ export function DorkPreview({ dorkString }: DorkPreviewProps) {
   }, [dorkString]);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(dorkString);
-    toast.success('Copied to clipboard!');
+    const freshDork = getFreshDorkString ? getFreshDorkString() : dorkString;
+    await navigator.clipboard.writeText(freshDork);
+    toast.success('Copied to clipboard (with fresh date)!');
   };
 
   const handleSearch = () => {
-    const url = `https://www.google.com/search?q=${encodeURIComponent(dorkString)}`;
+    const freshDork = getFreshDorkString ? getFreshDorkString() : dorkString;
+    const url = `https://www.google.com/search?q=${encodeURIComponent(freshDork)}`;
     window.open(url, '_blank');
   };
 

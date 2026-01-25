@@ -90,6 +90,10 @@ export function DorkEditor() {
     return buildDorkString({ groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate });
   }, [groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate]);
 
+  const getFreshDorkString = useCallback(() => {
+    return buildDorkString({ groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate });
+  }, [groups, sites, excludeSites, jobTitles, daysAgo, hourlyRate]);
+
   const updateGroup = (index: number, group: DorkGroup) => {
     setGroups(prev => prev.map((g, i) => (i === index ? group : g)));
   };
@@ -155,6 +159,7 @@ export function DorkEditor() {
     setCurrentDorkId(dork.id);
     setCurrentDorkName(dork.name);
     setCurrentDorkDescription(dork.description || '');
+    setActiveTab('editor');
     toast.success(`Loaded "${dork.name}"`);
   };
 
@@ -236,7 +241,7 @@ export function DorkEditor() {
 
           <TabsContent value="editor" className="space-y-6">
             {/* Preview */}
-            <DorkPreview dorkString={dorkString} />
+            <DorkPreview dorkString={dorkString} getFreshDorkString={getFreshDorkString} />
 
             {/* Job Title Input */}
             <JobTitleInput titles={jobTitles} onTitlesChange={setJobTitles} />

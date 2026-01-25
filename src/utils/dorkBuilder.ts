@@ -133,4 +133,7 @@ export const COMMON_JOB_SITES = [
   'crossover.com',
   'remote4africa.com',
   'inclusivelyremote.com',
+  'reddit.com',
+  'twitter.com',
+  'x.com',
 ];
