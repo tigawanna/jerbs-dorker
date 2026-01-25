@@ -4,9 +4,10 @@ import { useDorkStorage } from '@/hooks/useDorkStorage';
 import { nuqsOptions, searchParamsParsers, SerializedGroup } from '@/lib/searchParams';
 import { DorkGroup, SavedDork } from '@/types/dork';
 import { buildDorkString, COMMON_JOB_SITES, generateId } from '@/utils/dorkBuilder';
-import { FileText, Link, Plus, RotateCcw, Save } from 'lucide-react';
+import { FileText, Link as LinkIcon, Plus, RotateCcw, Save } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DateRangeSlider } from './DateRangeSlider';
 import { DorkPreview } from './DorkPreview';
@@ -203,7 +204,7 @@ export function DorkEditor() {
                 size="sm"
                 onClick={handleSaveToUrl}
               >
-                <Link className="w-4 h-4 mr-1.5" />
+                <LinkIcon className="w-4 h-4 mr-1.5" />
                 Copy Link
               </Button>
               <Button
@@ -225,6 +226,13 @@ export function DorkEditor() {
               </span>
             )}
           </p>
+          <div className="mt-3">
+            <Button variant="secondary" size="sm" asChild>
+              <Link to="/reddit">
+                Search Reddit Jobs →
+              </Link>
+            </Button>
+          </div>
         </header>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'editor' | 'saved')} className="space-y-6">
