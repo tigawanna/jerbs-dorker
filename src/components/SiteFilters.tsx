@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X, Plus, Globe, ChevronDown } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { X, Plus, Globe, ChevronDown, Search, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { COMMON_JOB_SITES } from '@/utils/dorkBuilder';
@@ -9,7 +9,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
 
 interface SiteFiltersProps {
   sites: string[];
@@ -21,6 +20,24 @@ interface SiteFiltersProps {
 export function SiteFilters({ sites, excludeSites, onSitesChange, onExcludeSitesChange }: SiteFiltersProps) {
   const [siteInput, setSiteInput] = useState('');
   const [excludeInput, setExcludeInput] = useState('');
+  const [filterQuery, setFilterQuery] = useState('');
+
+  const filteredSites = useMemo(() => {
+    if (!filterQuery.trim()) return sites;
+    const query = filterQuery.toLowerCase();
+    return sites.filter(site => site.toLowerCase().includes(query));
+  }, [sites, filterQuery]);
+
+  const nonMatchingSites = useMemo(() => {
+    if (!filterQuery.trim()) return [];
+    const query = filterQuery.toLowerCase();
+    return sites.filter(site => !site.toLowerCase().includes(query));
+  }, [sites, filterQuery]);
+
+  const keepOnlyMatching = () => {
+    onSitesChange(filteredSites);
+    setFilterQuery('');
+  };
 
   const addSite = () => {
     if (siteInput.trim() && !sites.includes(siteInput.trim())) {
@@ -82,8 +99,29 @@ export function SiteFilters({ sites, excludeSites, onSitesChange, onExcludeSites
           </DropdownMenu>
         </div>
 
+        <div className="relative mb-3">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+            placeholder="Filter sites..."
+            className="pl-9 h-9 text-sm"
+          />
+          {filterQuery && filteredSites.length > 0 && nonMatchingSites.length > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={keepOnlyMatching}
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 text-xs"
+            >
+              <Filter className="w-3 h-3 mr-1" />
+              Keep {filteredSites.length} matching
+            </Button>
+          )}
+        </div>
+
         <div className="flex flex-wrap gap-2 mb-3 min-h-[36px]">
-          {sites.map(site => (
+          {filteredSites.map(site => (
             <span
               key={site}
               className="tag-pill bg-operator-site/15 text-operator-site border border-operator-site/30"
@@ -94,6 +132,11 @@ export function SiteFilters({ sites, excludeSites, onSitesChange, onExcludeSites
               </button>
             </span>
           ))}
+          {filterQuery && nonMatchingSites.length > 0 && (
+            <span className="text-xs text-muted-foreground self-center">
+              +{nonMatchingSites.length} hidden
+            </span>
+          )}
         </div>
 
         <div className="flex gap-2">
