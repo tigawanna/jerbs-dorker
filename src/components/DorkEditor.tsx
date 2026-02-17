@@ -1,13 +1,11 @@
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDorkStorage } from '@/hooks/useDorkStorage';
-import { nuqsOptions, searchParamsParsers, SerializedGroup } from '@/lib/searchParams';
-import { DorkGroup, SavedDork } from '@/types/dork';
+import { DorkGroup, SavedDork, SerializedGroup } from '@/types/dork';
 import { buildDorkString, COMMON_JOB_SITES, generateId } from '@/utils/dorkBuilder';
+import { useNavigate, useSearch, Link } from '@tanstack/react-router';
 import { FileText, Link as LinkIcon, Plus, RotateCcw, Save } from 'lucide-react';
-import { useQueryStates } from 'nuqs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DateRangeSlider } from './DateRangeSlider';
 import { DorkPreview } from './DorkPreview';
@@ -27,57 +25,58 @@ const createEmptyGroup = (): DorkGroup => ({
 
 const DEFAULT_DAYS_AGO = 7;
 
-const serializeGroups = (groups: DorkGroup[]): SerializedGroup[] | null => {
+const serializeGroups = (groups: DorkGroup[]): SerializedGroup[] | undefined => {
   const filtered = groups.filter(g => g.keywords.length > 0);
-  if (filtered.length === 0) return null;
+  if (filtered.length === 0) return undefined;
   return filtered.map(g => ({ keywords: g.keywords, operator: g.operator }));
 };
 
-const deserializeGroups = (serialized: SerializedGroup[] | null): DorkGroup[] => {
+const deserializeGroups = (serialized: SerializedGroup[] | undefined): DorkGroup[] => {
   if (!serialized || serialized.length === 0) return [createEmptyGroup()];
   return serialized.map(g => ({ id: generateId(), keywords: g.keywords, operator: g.operator }));
 };
 
 export function DorkEditor() {
-  const [urlState, setUrlState] = useQueryStates(searchParamsParsers, nuqsOptions);
+  const search = useSearch({ from: '/' });
+  const navigate = useNavigate({ from: '/' });
 
-  const groups = useMemo(() => deserializeGroups(urlState.groups), [urlState.groups]);
-  const sites = useMemo(() => urlState.sites ?? [...COMMON_JOB_SITES], [urlState.sites]);
-  const excludeSites = useMemo(() => urlState.exclude ?? [], [urlState.exclude]);
-  const jobTitles = useMemo(() => urlState.titles ?? [], [urlState.titles]);
-  const daysAgo = urlState.days;
-  const hourlyRate = urlState.rate;
-  const activeTab = urlState.tab;
+  const groups = useMemo(() => deserializeGroups(search.groups), [search.groups]);
+  const sites = useMemo(() => search.sites ?? [...COMMON_JOB_SITES], [search.sites]);
+  const excludeSites = useMemo(() => search.exclude ?? [], [search.exclude]);
+  const jobTitles = useMemo(() => search.titles ?? [], [search.titles]);
+  const daysAgo = search.days;
+  const hourlyRate = search.rate ?? null;
+  const activeTab = search.tab;
 
   const setGroups = useCallback((updater: DorkGroup[] | ((prev: DorkGroup[]) => DorkGroup[])) => {
     const newGroups = typeof updater === 'function' ? updater(groups) : updater;
-    setUrlState({ groups: serializeGroups(newGroups) });
-  }, [groups, setUrlState]);
+    navigate({ search: (prev) => ({ ...prev, groups: serializeGroups(newGroups) }), replace: true });
+  }, [groups, navigate]);
 
   const setSites = useCallback((newSites: string[]) => {
     const isDefault = JSON.stringify(newSites.sort()) === JSON.stringify([...COMMON_JOB_SITES].sort());
-    setUrlState({ sites: isDefault ? null : newSites });
-  }, [setUrlState]);
+    navigate({ search: (prev) => ({ ...prev, sites: isDefault ? undefined : newSites }), replace: true });
+  }, [navigate]);
 
   const setExcludeSites = useCallback((newExclude: string[]) => {
-    setUrlState({ exclude: newExclude.length > 0 ? newExclude : null });
-  }, [setUrlState]);
+    navigate({ search: (prev) => ({ ...prev, exclude: newExclude.length > 0 ? newExclude : undefined }), replace: true });
+  }, [navigate]);
 
   const setJobTitles = useCallback((newTitles: string[]) => {
-    setUrlState({ titles: newTitles.length > 0 ? newTitles : null });
-  }, [setUrlState]);
+    navigate({ search: (prev) => ({ ...prev, titles: newTitles.length > 0 ? newTitles : undefined }), replace: true });
+  }, [navigate]);
 
   const setDaysAgo = useCallback((newDays: number) => {
-    setUrlState({ days: newDays });
-  }, [setUrlState]);
+    navigate({ search: (prev) => ({ ...prev, days: newDays }), replace: true });
+  }, [navigate]);
 
   const setHourlyRate = useCallback((newRate: number | null) => {
-    setUrlState({ rate: newRate });
-  }, [setUrlState]);
+    navigate({ search: (prev) => ({ ...prev, rate: newRate ?? undefined }), replace: true });
+  }, [navigate]);
 
   const setActiveTab = useCallback((tab: 'editor' | 'saved') => {
-    setUrlState({ tab });
-  }, [setUrlState]);
+    navigate({ search: (prev) => ({ ...prev, tab }), replace: true });
+  }, [navigate]);
 
   const [currentDorkId, setCurrentDorkId] = useState<string | null>(null);
   const [currentDorkName, setCurrentDorkName] = useState('');
@@ -110,13 +109,17 @@ export function DorkEditor() {
   };
 
   const handleReset = () => {
-    setUrlState({
-      groups: null,
-      sites: null,
-      exclude: null,
-      titles: null,
-      days: DEFAULT_DAYS_AGO,
-      rate: null,
+    navigate({
+      search: {
+        days: DEFAULT_DAYS_AGO,
+        tab: 'editor' as const,
+        groups: undefined,
+        sites: undefined,
+        exclude: undefined,
+        titles: undefined,
+        rate: undefined,
+      },
+      replace: true,
     });
     setCurrentDorkId(null);
     setCurrentDorkName('');
@@ -151,16 +154,22 @@ export function DorkEditor() {
   };
 
   const handleLoad = (dork: SavedDork) => {
-    setGroups(dork.groups.length > 0 ? dork.groups : [createEmptyGroup()]);
-    setSites(dork.sites);
-    setExcludeSites(dork.excludeSites);
-    setJobTitles(dork.jobTitles || []);
-    setDaysAgo(dork.daysAgo || DEFAULT_DAYS_AGO);
-    setHourlyRate(dork.hourlyRate ?? null);
+    const loadedGroups = dork.groups.length > 0 ? dork.groups : [createEmptyGroup()];
+    navigate({
+      search: {
+        groups: serializeGroups(loadedGroups),
+        sites: dork.sites.length > 0 ? dork.sites : undefined,
+        exclude: dork.excludeSites.length > 0 ? dork.excludeSites : undefined,
+        titles: dork.jobTitles?.length > 0 ? dork.jobTitles : undefined,
+        days: dork.daysAgo || DEFAULT_DAYS_AGO,
+        rate: dork.hourlyRate ?? undefined,
+        tab: 'editor' as const,
+      },
+      replace: true,
+    });
     setCurrentDorkId(dork.id);
     setCurrentDorkName(dork.name);
     setCurrentDorkDescription(dork.description || '');
-    setActiveTab('editor');
     toast.success(`Loaded "${dork.name}"`);
   };
 
@@ -188,7 +197,6 @@ export function DorkEditor() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-6xl mx-auto p-6">
-        {/* Header */}
         <header className="mb-8">
           <div className="flex items-center justify-between mb-2">
             <h1 className="text-3xl font-bold text-foreground tracking-tight">
@@ -248,20 +256,15 @@ export function DorkEditor() {
           </TabsList>
 
           <TabsContent value="editor" className="space-y-6">
-            {/* Preview */}
             <DorkPreview dorkString={dorkString} getFreshDorkString={getFreshDorkString} />
 
-            {/* Job Title Input */}
             <JobTitleInput titles={jobTitles} onTitlesChange={setJobTitles} />
 
-            {/* Date Range Slider */}
             <DateRangeSlider days={daysAgo} onDaysChange={setDaysAgo} />
 
-            {/* Salary Filter */}
             <SalaryFilter hourlyRate={hourlyRate} onHourlyRateChange={setHourlyRate} />
 
             <div className="grid lg:grid-cols-2 gap-6">
-              {/* Left Column - Keywords */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold">Keyword Groups</h2>
@@ -285,7 +288,6 @@ export function DorkEditor() {
                 <DynamicValues onInsert={handleDynamicInsert} />
               </div>
 
-              {/* Right Column - Sites */}
               <div className="space-y-4">
                 <h2 className="text-lg font-semibold">Site Filters</h2>
                 <SiteFilters

@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
-import { useQueryStates, parseAsString, parseAsStringLiteral, parseAsArrayOf } from 'nuqs';
-import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
+import { useNavigate, useSearch, Link } from '@tanstack/react-router';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { searchReddit, RedditPost, TimeFilter, formatRelativeTime } from '@/lib/reddit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ArrowLeft, Search, ExternalLink, MessageSquare, ArrowUp, Loader2, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
 const TIME_FILTERS: { value: TimeFilter; label: string }[] = [
   { value: 'hour', label: 'Past Hour' },
@@ -26,20 +25,14 @@ const TIME_FILTERS: { value: TimeFilter; label: string }[] = [
 
 const HIRING_TERMS = ['hiring', 'looking for', 'need', 'seeking', 'wanted', 'job', 'position'];
 
-const searchParamsParsers = {
-  q: parseAsString.withDefault(''),
-  t: parseAsStringLiteral(['hour', 'day', 'week', 'month', 'year', 'all'] as const).withDefault('week'),
-  keywords: parseAsArrayOf(parseAsString, ','),
-};
-
 function PostCard({ post }: { post: RedditPost }) {
   const redditUrl = `https://www.reddit.com${post.permalink}`;
-  
+
   const highlightText = (text: string) => {
     const terms = [...HIRING_TERMS, 'remote', 'developer', 'engineer', 'react', 'typescript', 'javascript', 'node', 'frontend', 'backend', 'fullstack', 'full-stack', 'full stack'];
     const regex = new RegExp(`\\b(${terms.join('|')})\\b`, 'gi');
     const parts = text.split(regex);
-    
+
     return parts.map((part, i) => {
       if (terms.some(t => t.toLowerCase() === part.toLowerCase())) {
         return <mark key={i} className="bg-primary/20 text-primary px-0.5 rounded">{part}</mark>;
@@ -65,18 +58,18 @@ function PostCard({ post }: { post: RedditPost }) {
               u/{post.author} · {formatRelativeTime(post.created_utc)}
             </span>
           </div>
-          
+
           <h3 className="font-medium text-foreground mb-2 leading-tight">
             {highlightText(post.title)}
           </h3>
-          
+
           {post.selftext && (
             <p className="text-sm text-muted-foreground line-clamp-3 mb-2">
               {highlightText(post.selftext.slice(0, 300))}
               {post.selftext.length > 300 && '...'}
             </p>
           )}
-          
+
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <ArrowUp className="w-3 h-3" />
@@ -88,7 +81,7 @@ function PostCard({ post }: { post: RedditPost }) {
             </span>
           </div>
         </div>
-        
+
         <Button
           variant="outline"
           size="sm"
@@ -106,27 +99,36 @@ function PostCard({ post }: { post: RedditPost }) {
 }
 
 export default function RedditJobs() {
-  const [urlState, setUrlState] = useQueryStates(searchParamsParsers, { history: 'replace' });
+  const urlState = useSearch({ from: '/reddit' });
+  const navigate = useNavigate({ from: '/reddit' });
+
   const [inputValue, setInputValue] = useState(urlState.q);
   const [keywordInput, setKeywordInput] = useState('');
 
   const keywords = urlState.keywords ?? [];
-  const timeFilter = urlState.t as TimeFilter;
+  const timeFilter = urlState.t;
+
+  const setUrlState = useCallback(
+    (updates: Record<string, unknown>) => {
+      navigate({ search: (prev) => ({ ...prev, ...updates }), replace: true });
+    },
+    [navigate],
+  );
 
   const buildSearchQuery = useCallback(() => {
     const parts: string[] = [];
-    
+
     if (urlState.q.trim()) {
       parts.push(urlState.q.trim());
     }
-    
+
     if (keywords.length > 0) {
       parts.push(keywords.join(' '));
     }
-    
+
     const hiringPart = HIRING_TERMS.slice(0, 4).map(t => `"${t}"`).join(' OR ');
     parts.push(`(${hiringPart})`);
-    
+
     return parts.join(' ');
   }, [urlState.q, keywords]);
 
@@ -169,7 +171,8 @@ export default function RedditJobs() {
   };
 
   const removeKeyword = (keyword: string) => {
-    setUrlState({ keywords: keywords.filter(k => k !== keyword) });
+    const updated = keywords.filter(k => k !== keyword);
+    setUrlState({ keywords: updated.length > 0 ? updated : undefined });
   };
 
   const allPosts = data?.pages.flatMap(page => page.posts) ?? [];
@@ -186,7 +189,7 @@ export default function RedditJobs() {
               </Link>
             </Button>
           </div>
-          
+
           <h1 className="text-3xl font-bold text-foreground tracking-tight mb-2">
             <span className="text-primary">Reddit</span> Job Search
           </h1>
@@ -207,7 +210,7 @@ export default function RedditJobs() {
               />
               <Select
                 value={timeFilter}
-                onValueChange={(v) => setUrlState({ t: v as TimeFilter })}
+                onValueChange={(v) => setUrlState({ t: v })}
               >
                 <SelectTrigger className="w-40">
                   <SelectValue />
@@ -293,7 +296,7 @@ export default function RedditJobs() {
             <p className="text-sm text-muted-foreground">
               Found {allPosts.length}+ results
             </p>
-            
+
             {allPosts.map(post => (
               <PostCard key={post.id} post={post} />
             ))}

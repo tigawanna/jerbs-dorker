@@ -4,6 +4,8 @@ export interface DorkGroup {
   operator: 'AND' | 'OR';
 }
 
+export type SerializedGroup = Omit<DorkGroup, 'id'>;
+
 export interface SavedDork {
   id: string;
   name: string;
